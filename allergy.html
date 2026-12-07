@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Label Check: allergen scanner</title>
+<meta name="claude:search" content="A mobile-friendly allergen scanner. Pick your allergens, scan a product barcode with the camera or type it in, and see whether the product contains or may contain them, using Open Food Facts data. Similar to a food allergy checker or label reader app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f4;--surface:#fff;--ink:#14232b;--mute:#566872;--line:#cdd8dd;--brand:#0f4c5c;--brand-ink:#fff;
+--red:#b3261e;--red-bg:#fdecea;--org:#9a5200;--org-bg:#fff1de;--yel:#6b5b00;--yel-bg:#fbf5cf;--grn:#1d6b3a;--grn-bg:#e3f4e8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root:not([data-theme="light"]){color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e171b;--surface:#16252b;--ink:#e6eef1;--mute:#9bb0b8;--line:#2a3f47;--brand:#6cc4d8;--brand-ink:#08222a;
+--red:#ff8a80;--red-bg:#3a1714;--org:#ffb55c;--org-bg:#3a2a12;--yel:#f0dc6a;--yel-bg:#33300f;--grn:#7fdc9e;--grn-bg:#12301d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e171b;--surface:#16252b;--ink:#e6eef1;--mute:#9bb0b8;--line:#2a3f47;--brand:#6cc4d8;--brand-ink:#08222a;
+--red:#ff8a80;--red-bg:#3a1714;--org:#ffb55c;--org-bg:#3a2a12;--yel:#f0dc6a;--yel-bg:#33300f;--grn:#7fdc9e;--grn-bg:#12301d}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.6rem;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:1.1rem;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 18px}
+nav{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:12px;margin-bottom:18px}
+nav button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:700;padding:10px;border-radius:9px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;padding:7px 13px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:700}
+.row{display:flex;gap:8px}
+input[type=text],input[type=search]{flex:1;min-width:0;font:inherit;padding:11px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 16px;background:var(--brand);color:var(--brand-ink);cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.viewer{position:relative;background:#000;border-radius:12px;overflow:hidden;margin-bottom:12px;display:none}
+.viewer video{width:100%;display:block;max-height:300px;object-fit:cover}
+.viewer::after{content:"";position:absolute;left:12%;right:12%;top:50%;height:2px;background:#ff5a4d;box-shadow:0 0 8px #ff5a4d}
+.small{font-size:.9rem;color:var(--mute)}
+.verdict{border-radius:14px;padding:16px;margin-bottom:12px;border:2px solid}
+.verdict h2{font-size:1.35rem;margin:0 0 4px}
+.v-red{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+.v-org{background:var(--org-bg);border-color:var(--org);color:var(--org)}
+.v-yel{background:var(--yel-bg);border-color:var(--yel);color:var(--yel)}
+.v-grn{background:var(--grn-bg);border-color:var(--grn);color:var(--grn)}
+.verdict p{margin:0;color:var(--ink)}
+.match{padding:10px 0;border-top:1px solid var(--line)}
+.match:first-child{border-top:0}
+.tag{display:inline-block;font-size:.85rem;font-weight:700;padding:1px 8px;border-radius:6px;margin-right:6px}
+.tag.c{background:var(--red-bg);color:var(--red)}.tag.t{background:var(--org-bg);color:var(--org)}
+.prod{margin:0 0 8px}.prod b{font-size:1.1rem}
+details summary{cursor:pointer;font-weight:700}
+.hist button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;font:inherit;color:var(--ink);cursor:pointer}
+.hist button:first-of-type{border-top:0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+.disc{font-size:.85rem;color:var(--mute);margin-top:20px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Label Check</h1>
+<p class="sub">Scan a barcode and see if it clashes with your allergens.</p>
+
+<nav role="tablist">
+  <button role="tab" id="t-scan" aria-selected="true">Scan</button>
+  <button role="tab" id="t-prof" aria-selected="false">My allergens <span id="count"></span></button>
+</nav>
+
+<section id="v-scan">
+  <div class="panel">
+    <div class="viewer" id="viewer"><video id="video" playsinline muted></video></div>
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn" id="camBtn">Start camera</button>
+      <button class="btn alt" id="stopBtn" hidden>Stop</button>
+    </div>
+    <form id="manual" class="row" onsubmit="return false">
+      <input type="search" id="code" inputmode="numeric" placeholder="Or type a barcode" aria-label="Barcode number" autocomplete="off">
+      <button class="btn" id="goBtn" type="button">Check</button>
+    </form>
+    <p class="small" style="margin:10px 0 0" id="camMsg">Camera needs HTTPS. <button class="chip" id="demoBtn" style="padding:2px 10px;font-size:.85rem">Try a sample product</button></p>
+  </div>
+  <div id="result" aria-live="polite"></div>
+  <div class="panel hist" id="histPanel" hidden><h2>Recent scans</h2><div id="hist"></div></div>
+</section>
+
+<section id="v-prof" hidden>
+  <div class="panel">
+    <h2>Allergens to avoid</h2>
+    <p class="small" style="margin-top:0">Tap to select. Saved on this device only.</p>
+    <div class="chips" id="eu"></div>
+  </div>
+  <div class="panel">
+    <h2>Other ingredients</h2>
+    <p class="small" style="margin-top:0">Add anything not listed, such as kiwi or corn. These are matched against the ingredient text only.</p>
+    <div class="row" style="margin-bottom:10px">
+      <input type="text" id="custom" placeholder="e.g. kiwi" aria-label="Custom allergen">
+      <button class="btn" id="addBtn">Add</button>
+    </div>
+    <div class="chips" id="customChips"></div>
+  </div>
+</section>
+
+<p class="disc">Data comes from Open Food Facts, a community database that can be incomplete or out of date. A result here is a hint, never a guarantee. Always read the printed label before you eat.</p>
+</main>
+
+<script>
+const ALL = [
+ {id:'gluten',name:'Gluten',tag:'en:gluten',kw:['gluten','wheat','rye','barley','oat','spelt','kamut','vehnä','ruis','ohra','kaura','weizen','vete','råg']},
+ {id:'crustaceans',name:'Crustaceans',tag:'en:crustaceans',kw:['crustacean','shrimp','prawn','crab','lobster','crayfish','äyriäi','katkarapu','rapu','krebstier','kräftdjur']},
+ {id:'eggs',name:'Eggs',tag:'en:eggs',kw:['egg','albumen','ovalbumin','lysozyme','mayonnaise','kananmuna','muna','ei ','eier','ägg']},
+ {id:'fish',name:'Fish',tag:'en:fish',kw:['fish','anchov','cod','salmon','tuna','tilapia','kala','lohi','siika','fisch','fisk']},
+ {id:'peanuts',name:'Peanuts',tag:'en:peanuts',kw:['peanut','groundnut','maapähkin','jordnöt','erdnuss','arachis']},
+ {id:'soy',name:'Soy',tag:'en:soybeans',kw:['soy','soja','soya','lecithin (soy','edamame','tofu','miso']},
+ {id:'milk',name:'Milk',tag:'en:milk',kw:['milk','whey','casein','caseinate','lactose','butter','cream','cheese','yogurt','yoghurt','ghee','maito','hera','kaseiini','laktoosi','voi','kerma','juusto','milch','mjölk','laktos']},
+ {id:'nuts',name:'Tree nuts',tag:'en:nuts',kw:['almond','hazelnut','walnut','cashew','pecan','pistachio','macadamia','brazil nut','mantel','pähkin','hasselpähkin','saksanpähkin','nuss','nötter','mandel']},
+ {id:'celery',name:'Celery',tag:'en:celery',kw:['celery','selleri','sellerie']},
+ {id:'mustard',name:'Mustard',tag:'en:mustard',kw:['mustard','sinappi','senf','senap']},
+ {id:'sesame',name:'Sesame',tag:'en:sesame-seeds',kw:['sesame','tahini','seesami','sesam']},
+ {id:'sulphites',name:'Sulphites',tag:'en:sulphur-dioxide-and-sulphites',kw:['sulphite','sulfite','sulphur dioxide','sulfur dioxide','sulfiitti','rikkidioksidi','e220','e221','e222','e223','e224','e225','e226','e227','e228','schwefel','svaveldioxid']},
+ {id:'lupin',name:'Lupin',tag:'en:lupin',kw:['lupin','lupiini','lupine']},
+ {id:'molluscs',name:'Molluscs',tag:'en:molluscs',kw:['mollus','mussel','oyster','squid','snail','clam','scallop','octopus','simpukka','osterivi','nilviäi','weichtier']}
+];
+const TRACE_RE=/(may contain|traces? of|produced in a facility|saattaa sisältää|voi sisältää|jäämiä|kann spuren|kan innehålla)/i;
+const SAMPLE={code:'0000000000000',product:{product_name:'Sample oat cookies',brands:'Demo Bakery',
+ allergens_tags:['en:gluten','en:milk'],traces_tags:['en:nuts','en:soybeans'],
+ ingredients_text:'Oat flakes (gluten), wheat flour, butter (milk), sugar, raising agent. May contain hazelnuts and soy.'}};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let state={sel:[],custom:[],hist:[]};
+try{const s=JSON.parse(localStorage.getItem('labelcheck')||'null');if(s&&Array.isArray(s.sel))state={sel:s.sel,custom:s.custom||[],hist:s.hist||[]};}catch(e){}
+function save(){try{localStorage.setItem('labelcheck',JSON.stringify(state));}catch(e){}}
+
+/* tabs */
+function tab(which){
+  $('t-scan').setAttribute('aria-selected',which==='scan');$('t-prof').setAttribute('aria-selected',which==='prof');
+  $('v-scan').hidden=which!=='scan';$('v-prof').hidden=which!=='prof';
+  if(which!=='scan')stopCam();
+}
+$('t-scan').onclick=()=>tab('scan');$('t-prof').onclick=()=>tab('prof');
+
+/* profile */
+function renderProfile(){
+  $('eu').innerHTML=ALL.map(a=>`<button class="chip" data-id="${a.id}" aria-pressed="${state.sel.includes(a.id)}">${a.name}</button>`).join('');
+  $('customChips').innerHTML=state.custom.map((c,i)=>`<button class="chip" aria-pressed="true" data-rm="${i}" title="Remove">${esc(c)} ✕</button>`).join('')||'<span class="small">None added.</span>';
+  const n=state.sel.length+state.custom.length;$('count').textContent=n?'('+n+')':'';
+}
+$('eu').onclick=e=>{const b=e.target.closest('[data-id]');if(!b)return;const id=b.dataset.id;
+  state.sel=state.sel.includes(id)?state.sel.filter(x=>x!==id):[...state.sel,id];save();renderProfile();};
+$('customChips').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;state.custom.splice(+b.dataset.rm,1);save();renderProfile();};
+function addCustom(){const v=$('custom').value.trim().toLowerCase();if(v&&!state.custom.includes(v)){state.custom.push(v);save();}$('custom').value='';renderProfile();}
+$('addBtn').onclick=addCustom;$('custom').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addCustom();}};
+
+/* matching */
+function analyse(p){
+  const tags=(p.allergens_tags||[]),traces=(p.traces_tags||[]);
+  const text=(p.ingredients_text||p.ingredients_text_en||p.ingredients_text_fi||'').toLowerCase();
+  let main=text,tr='';const m=text.search(TRACE_RE);if(m>-1){main=text.slice(0,m);tr=text.slice(m);}
+  const watch=[...state.sel.map(id=>ALL.find(a=>a.id===id)),...state.custom.map(c=>({id:'c:'+c,name:c[0].toUpperCase()+c.slice(1),tag:null,kw:[c],custom:true}))];
+  const matches=[];
+  for(const a of watch){
+    const hit=w=>a.kw.find(k=>w.includes(k));
+    if(a.tag&&tags.includes(a.tag))matches.push({a,level:'c',why:'listed in the product’s declared allergens'});
+    else if(hit(main))matches.push({a,level:'c',why:'matched “'+hit(main).trim()+'” in the ingredients'});
+    else if(a.tag&&traces.includes(a.tag))matches.push({a,level:'t',why:'listed under may contain / traces'});
+    else if(hit(tr))matches.push({a,level:'t',why:'matched “'+hit(tr).trim()+'” in the traces statement'});
+  }
+  const incomplete=!text&&!tags.length;
+  let v;
+  if(matches.some(x=>x.level==='c'))v='red';
+  else if(matches.some(x=>x.level==='t'))v='org';
+  else if(incomplete)v='yel';
+  else v='grn';
+  return {v,matches,incomplete,text};
+}
+const V={red:{c:'v-red',t:'Contains your allergen',col:'var(--red)'},org:{c:'v-org',t:'May contain your allergen',col:'var(--org)'},
+ yel:{c:'v-yel',t:'Can’t confirm',col:'var(--yel)'},grn:{c:'v-grn',t:'No match found',col:'var(--grn)'}};
+
+function show(code,p,note){
+  const out=$('result');
+  if(!state.sel.length&&!state.custom.length){out.innerHTML='<div class="verdict v-yel"><h2>Choose your allergens first</h2><p>Open “My allergens” and select what to avoid. Without that, nothing can be checked.</p></div>';return;}
+  if(!p){out.innerHTML=`<div class="verdict v-yel"><h2>Can’t confirm</h2><p>${esc(note||'This barcode isn’t in the database.')} Read the printed label instead.</p></div>`;return;}
+  const r=analyse(p);let v=V[r.v];
+  let body={red:'Do not eat this unless you have checked the label yourself.',org:'The maker warns of possible cross-contamination. Check the label and think about how sensitive you are.',
+    yel:'This product has no ingredient or allergen data. Read the printed label.',grn:'Nothing in the available data matched your list. This is not a guarantee, so still read the label.'}[r.v];
+  const name=[p.product_name,p.brands].filter(Boolean).join(' · ')||'Unnamed product';
+  out.innerHTML=`<div class="verdict ${v.c}"><h2>${v.t}</h2><p>${body}</p></div>
+  <div class="panel"><p class="prod"><b>${esc(p.product_name||'Unnamed product')}</b><br><span class="small">${esc(p.brands||'')} ${esc(code)}</span></p>
+   ${r.matches.map(m=>`<div class="match"><span class="tag ${m.level}">${m.level==='c'?'Contains':'May contain'}</span><b>${esc(m.a.name)}</b><br><span class="small">${esc(m.why)}</span></div>`).join('')}
+   ${r.v==='grn'?'<p class="small" style="margin:0">Checked '+(state.sel.length+state.custom.length)+' item(s) against '+(r.text?'the ingredient text and ':'')+'declared allergens.</p>':''}
+   <details style="margin-top:10px"><summary>Ingredients as recorded</summary><p class="small">${esc(r.text||'No ingredient text available.')}</p></details></div>`;
+  state.hist=[{code,name,v:r.v},...state.hist.filter(h=>h.code!==code)].slice(0,8);save();renderHist();
+}
+function renderHist(){
+  $('histPanel').hidden=!state.hist.length;
+  $('hist').innerHTML=state.hist.map(h=>`<button data-code="${esc(h.code)}"><span class="dot" style="background:${V[h.v].col}"></span>${esc(h.name)}</button>`).join('');
+}
+$('hist').onclick=e=>{const b=e.target.closest('[data-code]');if(b)lookup(b.dataset.code);};
+
+/* lookup */
+async function lookup(code){
+  code=String(code).replace(/\D/g,'');
+  if(code.length<8){$('result').innerHTML='<div class="verdict v-yel"><h2>Check the number</h2><p>A barcode has 8 to 14 digits.</p></div>';return;}
+  $('code').value=code;
+  $('result').innerHTML='<div class="panel">Looking up '+esc(code)+'…</div>';
+  try{
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,brands,allergens_tags,traces_tags,ingredients_text,ingredients_text_en,ingredients_text_fi');
+    const j=await r.json();
+    if(j.status===1&&j.product)show(code,j.product);else show(code,null);
+  }catch(e){show(code,null,'The lookup failed. Check your connection and try again.');}
+}
+$('goBtn').onclick=()=>lookup($('code').value);
+$('code').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lookup($('code').value);}};
+$('demoBtn').onclick=()=>{$('code').value=SAMPLE.code;show(SAMPLE.code,SAMPLE.product);};
+
+/* camera */
+let stream=null,timer=null,zx=null;
+async function startCam(){
+  const msg=$('camMsg');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='Camera isn’t available here. It needs HTTPS and a supported browser. Type the number instead.';return;}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});}
+  catch(e){msg.textContent='Camera access was blocked. Allow it in your browser settings, or type the number.';return;}
+  const v=$('video');v.srcObject=stream;await v.play();$('viewer').style.display='block';$('camBtn').hidden=true;$('stopBtn').hidden=false;msg.textContent='Point at the barcode and hold steady.';
+  if('BarcodeDetector' in window){
+    const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});
+    timer=setInterval(async()=>{try{const b=await det.detect(v);if(b.length)found(b[0].rawValue);}catch(e){}},300);
+  }else{
+    try{
+      if(!window.ZXing)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s);});
+      zx=new ZXing.BrowserMultiFormatReader();
+      timer=setInterval(async()=>{try{const r=await zx.decodeOnceFromVideoElement(v);if(r)found(r.getText());}catch(e){}},400);
+    }catch(e){msg.textContent='Scanning isn’t supported in this browser. Type the number instead.';}
+  }
+}
+function found(c){stopCam();if(navigator.vibrate)navigator.vibrate(60);lookup(c);}
+function stopCam(){
+  clearInterval(timer);timer=null;if(zx){try{zx.reset();}catch(e){}zx=null;}
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  $('viewer').style.display='none';$('camBtn').hidden=false;$('stopBtn').hidden=true;
+}
+$('camBtn').onclick=startCam;$('stopBtn').onclick=stopCam;
+
+renderProfile();renderHist();
+if(!state.sel.length&&!state.custom.length)tab('prof');
+</script>
+</body>
+</html>
